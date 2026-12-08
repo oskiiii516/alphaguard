@@ -1,0 +1,58 @@
+name: Build AlphaGuard Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/build_apk.yml'
+
+jobs:
+  build-android-apk:
+    name: Build Debug APK (Node 20 + Java 21)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: 'mobile/package-lock.json'
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install frontend & Capacitor dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Build production web bundle
+        working-directory: mobile
+        run: npm run build
+
+      - name: Sync web assets to Capacitor Android project
+        working-directory: mobile
+        run: npx cap sync android
+
+      - name: Assemble Android Debug APK via Gradle
+        working-directory: mobile/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Upload AlphaGuard Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AlphaGuard-android.apk
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30

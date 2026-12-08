@@ -1,0 +1,39 @@
+name: Daily Post-Market Scan & Risk Patrol
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 交易日北京时间 15:35 (UTC 07:35) 自动运行盘后初筛与风控巡检推送
+    - cron: '35 7 * * 1-5'
+
+jobs:
+  daily-quant-scan:
+    name: Post-Market Screener, AI Radar & Patrol
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run portfolio discipline patrol & post-market AI radar scan
+        env:
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          FEISHU_WEBHOOK_URL: ${{ secrets.FEISHU_WEBHOOK_URL }}
+          WECOM_WEBHOOK_URL: ${{ secrets.WECOM_WEBHOOK_URL }}
+          DINGTALK_WEBHOOK_URL: ${{ secrets.DINGTALK_WEBHOOK_URL }}
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+        run: |
+          python main_cli.py patrol
+          python main_cli.py scan --strategy volume_breakout --top-n 5 --push

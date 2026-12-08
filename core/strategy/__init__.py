@@ -1,0 +1,1 @@
+"""Pluggable quantitative strategies."""

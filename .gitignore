@@ -1,0 +1,26 @@
+# Python & venv
+.venv/
+.pip_cache/
+.npm_cache/
+mobile/node_modules/
+mobile/dist/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Secrets & local data
+.env
+data_store/*.db
+data_store/*.db-journal
+data_store/*.db-wal
+data_store/pytest_tmp/
+logs/
+probes_output/
+
+# Android local build caches (keep android source & gradle-wrapper tracked for GitHub Actions)
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/capacitor-cordova-android-plugins/build/
+mobile/android/local.properties

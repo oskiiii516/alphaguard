@@ -1,0 +1,132 @@
+# ==============================================================================
+# AlphaGuard 业务与量化参数配置 (config.yaml)
+# ==============================================================================
+
+market:
+  default_market: "CN"
+  default_adjust: "qfq"            # 默认复权方式: qfq(前复权) / hfq(后复权) / none(不复权)
+  benchmark_symbol: "000300"       # 基准指数：沪深300
+  throttle:
+    min_delay_sec: 0.35            # 请求最小随机延时（秒），防东财等接口限流
+    max_delay_sec: 0.95            # 请求最大随机延时（秒）
+    max_retries: 3                 # 单源最大指数退避重试次数
+    backoff_base_sec: 1.2          # 指数退避基数（秒）
+
+screener:
+  exclude_st: true                 # 剔除 ST / *ST / 退市整理标的
+  exclude_delisting: true          # 剔除名称含“退”的标的
+  exclude_bse: true                # 默认剔除北交所（8/4/92开头，可在界面开关）
+  min_daily_amount: 50000000       # 最低日均成交额门槛：5000 万元（过滤流动性枯竭标的）
+  top_n_candidates: 8              # 初筛输出进入 AI 排雷的默认 Top N 数量
+
+backtest:
+  initial_cash: 200000.0           # 默认初始资金 20 万元
+  lot_size: 100                    # A 股买入最小单位：100 股（1手）
+  t_plus_one: true                 # 严格执行 T+1 交收制度
+  commission_rate: 0.00025         # 双向佣金费率：万分之 2.5
+  min_commission: 5.0              # 单笔最低佣金：5 元
+  stamp_duty_rate: 0.0005          # 卖出印花税率：万分之 5（仅卖出收取）
+  slippage_rate: 0.0005            # 默认双边滑点：万分之 5
+  limit_pct_main: 10.0             # 主板涨跌停幅度 (%)
+  limit_pct_growth: 20.0           # 创业板(300/301)/科创板(688)涨跌停幅度 (%)
+
+discipline:
+  default_hard_stop_loss_pct: 7.0  # 默认硬止损比例：跌破成本价 7%
+  default_ma_defense_period: 20    # 默认防守均线周期：20 日均线
+  default_take_profit_tiers:       # 默认分批止盈阶梯
+    - profit_pct: 10.0
+      sell_ratio: 0.33
+      label: "盈利达10%减仓1/3锁定利润"
+    - profit_pct: 20.0
+      sell_ratio: 0.50
+      label: "盈利达20%再减半仓进入顺势移动止盈"
+  default_trailing_drawdown_pct: 5.0  # 激活盈利后最高点回撤 5% 触发移动止盈
+  forbid_averaging_down: true      # 铁律：严禁在亏损状态下提示补仓摊低成本
+
+# 上班族盘中哨兵全局防坑设置
+intraday_guardrails:
+  poll_interval_seconds: 180       # 盘中轻量巡检间隔：3 分钟（180秒）
+  trading_sessions:                # 仅在 A 股法定连续竞价时段运行
+    - ["09:30", "11:30"]
+    - ["13:00", "15:00"]
+  ma_breakdown_confirm_time: "14:45" # 均线破位尾盘确认锁：14:45 前盘中虚破均线不误报（硬止损全天实时触发不受限）
+  max_entry_day_pct_chg: 6.5       # 入场涨幅上限锁：当日涨幅超过 +6.5% 严禁提示追高入场
+  forbid_averaging_down: true      # 严禁任何“补仓/摊低成本”文案
+
+# 内置一键纪律模板（手机 App 新建持仓/观察卡时可一键套用）
+discipline_templates:
+  trend_pullback:
+    template_id: "trend_pullback"
+    name: "趋势回踩低吸"
+    badge: "稳健波段"
+    description: "适用于中期均线向上、缩量回踩20日核心趋势线企稳标的，尾盘确认破位才离场，避免被盘中洗盘震出。"
+    buy_logic_template: "中期上升趋势完好，缩量回踩MA20支撑企稳低吸；若跌破硬止损或14:45尾盘确认有效失守MA20无条件离场。"
+    expected_holding_period: "波段2~4周"
+    max_position_pct: 25.0
+    hard_stop_loss_pct: 6.0
+    ma_defense_period: 20
+    trailing_min_profit_pct: 8.0
+    trailing_drawdown_pct: 5.0
+    take_profit_tiers:
+      - profit_pct: 10.0
+        sell_ratio: 0.33
+        label: "盈利达10%减仓1/3锁定底仓安全垫"
+      - profit_pct: 20.0
+        sell_ratio: 0.50
+        label: "盈利达20%再减半仓转入移动止盈"
+
+  bottom_breakout:
+    template_id: "bottom_breakout"
+    name: "底部放量启动"
+    badge: "右侧突破"
+    description: "适用于底部横盘箱体首根倍量阳线突破标的，以突破阳线支撑与10日均线作为右侧防守生命线。"
+    buy_logic_template: "底部箱体平台放量突破首日/回踩确认跟进；若假突破跌破硬止损或尾盘失守MA10立即认错出局。"
+    expected_holding_period: "波段1~3周"
+    max_position_pct: 20.0
+    hard_stop_loss_pct: 7.0
+    ma_defense_period: 10
+    trailing_min_profit_pct: 10.0
+    trailing_drawdown_pct: 6.0
+    take_profit_tiers:
+      - profit_pct: 12.0
+        sell_ratio: 0.33
+        label: "盈利达12%分批兑现1/3利润"
+      - profit_pct: 25.0
+        sell_ratio: 0.50
+        label: "盈利达25%减半仓保留利润奔跑"
+
+  theme_ma5_defense:
+    template_id: "theme_ma5_defense"
+    name: "热门主线5日线防守"
+    badge: "短线强趋势"
+    description: "适用于高景气主线领涨核心标的，沿5日攻击线快进快出，单票严控仓位上限，破5日线不恋战。"
+    buy_logic_template: "主线板块高热度领涨标的沿MA5强势上攻；严格轻仓参与，跌破5%硬止损或尾盘失守MA5果断止盈/止损。"
+    expected_holding_period: "短线3~7天"
+    max_position_pct: 15.0
+    hard_stop_loss_pct: 5.0
+    ma_defense_period: 5
+    trailing_min_profit_pct: 6.0
+    trailing_drawdown_pct: 4.0
+    take_profit_tiers:
+      - profit_pct: 8.0
+        sell_ratio: 0.50
+        label: "盈利达8%先减半仓落袋为安"
+      - profit_pct: 16.0
+        sell_ratio: 0.50
+        label: "盈利达16%再兑现半仓博弈主升尾段"
+
+ai_radar:
+  lookback_days: 7                 # 拉取近 7 天新闻与公告
+  max_news_items: 15               # 单股送入 LLM 的最大新闻/公告条数
+  temperature: 0.1                 # 低温度确保严格 JSON 输出与客观排雷
+  risk_keywords:                   # 本地硬规则辅助高亮排雷词库
+    - "立案"
+    - "问询函"
+    - "警示函"
+    - "减持"
+    - "预亏"
+    - "下修"
+    - "解禁"
+    - "退市风险"
+    - "冻结"
+    - "违规担保"
